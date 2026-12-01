@@ -60,7 +60,7 @@ app.post('/api/auth/register', async (req, res) => {
 		const user = await User.create({ username, email, passwordHash });
 		res.status(201).json({
 			message: 'User registered successfully',
-			user: { id: user._id, username: user.username, email: user.email }
+			user: { id: user.userId, username: user.username, email: user.email }
 		});
 	} catch (err) {
 		res.status(500).json({ error: err.message });
@@ -124,14 +124,14 @@ app.post('/api/auth/verify-mfa', async (req, res) => {
 		await user.save();
 
 		const token = jwt.sign(
-		{ id: user._id, username: user.username, email: user.email },
+		{ id: user.userID, username: user.username, email: user.email },
 		process.env.JWT_SECRET,
 		{ expiresIn: '2h' },
 		);
 		res.json({
 			message: 'Login successful',
 			token,
-			user: { id: user._id, username: user.username, email: user.email }
+			user: { id: user.userID, username: user.username, email: user.email }
 		}); 
 	} catch (err) {
 		res.status(500).json({ error: err.message });
@@ -142,6 +142,158 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
 	const user = await User.findById(req.user.id).select('-passwordHash');
 	if (!user) return res.status(404).json({ error: 'User not found' });
 	res.json({ user });
+});
+
+
+// --- Build Journals Schema & Endpoints ---
+const journalSchema = new mongoose.Schema({
+  kit: { type: mongoose.Schema.Types.ObjectId, ref: "Kit", required: true },
+  author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  authorUsername: { type: String, required: true },
+  milestone: {
+    type: String,
+    enum: ["Unboxing & Prep", "Snap-Fit Assembly", "Panel Lining", "Decals & Markings", "Topcoat & Weathering", "Completed Showcase"],
+    default: "Snap-Fit Assembly"
+  },
+  hoursSpent: { type: Number, default: 1, min: 0 },
+  notes: { type: String, required: true, trim: true }
+}, { timestamps: true });
+
+const JournalEntry = mongoose.model("JournalEntry", journalSchema);
+
+// Public READ: Fetch all journal entries populated with Kit details
+app.get("/api/journals", async (req, res) => {
+  try {
+    const filter = req.query.kitId ? { kit: req.query.kitId } : {};
+    const entries = await JournalEntry.find(filter)
+      .populate("kit", "title manufacturer grade status")
+      .sort({ createdAt: -1 });
+    res.json(entries);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load build journals." });
+  }
+});
+
+// Protected CREATE: Log a new build session (requires JWT)
+app.post("/api/journals", authenticateToken, async (req, res) => {
+  try {
+    const { kitId, milestone, hoursSpent, notes } = req.body;
+    if (!kitId || !notes) {
+      return res.status(400).json({ error: "Kit selection and build notes are required." });
+    }
+    const entry = await JournalEntry.create({
+      kit: kitId,
+      author: req.user.userId || req.user.id || req.user._id,
+      authorUsername: req.user.username || "Builder",
+      milestone: milestone || "Snap-Fit Assembly",
+      hoursSpent: Number(hoursSpent) || 0,
+      notes
+    });
+    const populated = await entry.populate("kit", "title manufacturer grade status");
+    res.status(201).json(populated);
+  } catch (err) {
+    console.error("Journal save error:", err.message);
+    res.status(500).json({ error: err.message || "Failed to save journal entry." });
+  }
+});
+
+// Protected DELETE: Remove a journal entry (requires JWT)
+app.delete("/api/journals/:id", authenticateToken, async (req, res) => {
+  try {
+    const deleted = await JournalEntry.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: "Journal entry not found." });
+    res.json({ message: "Journal entry deleted." });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete journal entry." });
+  }
+});
+
+
+// --- Paints Inventory Schema & Endpoints ---
+const paintSchema = new mongoose.Schema({
+  brand: { type: String, required: true, trim: true },
+  code: { type: String, required: true, trim: true },
+  name: { type: String, required: true, trim: true },
+  type: {
+    type: String,
+    enum: ["Lacquer", "Acrylic", "Enamel", "Surfacer / Primer", "Topcoat", "Panel Line Accent"],
+    default: "Acrylic"
+  },
+  hexColor: { type: String, default: "#38bdf8" },
+  stockStatus: {
+    type: String,
+    enum: ["In Stock", "Low", "Out of Stock"],
+    default: "In Stock"
+  }
+}, { timestamps: true });
+
+const Paint = mongoose.model("Paint", paintSchema);
+
+async function seedInitialPaints() {
+  const count = await Paint.countDocuments();
+  if (count === 0) {
+    await Paint.insertMany([
+      { brand: "Mr. Hobby", code: "C-001", name: "White", type: "Lacquer", hexColor: "#f8fafc", stockStatus: "In Stock" },
+      { brand: "Tamiya", code: "X-18", name: "Semi-Gloss Black", type: "Acrylic", hexColor: "#1e293b", stockStatus: "In Stock" },
+      { brand: "Tamiya", code: "87131", name: "Panel Line Accent (Black)", type: "Panel Line Accent", hexColor: "#090d16", stockStatus: "Low" },
+      { brand: "Mr. Hobby", code: "B-503", name: "Mr. Super Clear Flat", type: "Topcoat", hexColor: "#94a3b8", stockStatus: "In Stock" }
+    ]);
+    console.log("Seeded initial 4 PlamoLog paints into MongoDB.");
+  }
+}
+
+app.get("/api/paints", async (req, res) => {
+  try {
+    const paints = await Paint.find().sort({ brand: 1, code: 1 });
+    res.json(paints);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load paints inventory." });
+  }
+});
+
+app.post("/api/paints", authenticateToken, async (req, res) => {
+  try {
+    const { brand, code: paintCode, name, type, hexColor, stockStatus } = req.body;
+    if (!brand || !paintCode || !name) {
+      return res.status(400).json({ error: "Brand, paint code, and color name are required." });
+    }
+    const paint = await Paint.create({
+      brand,
+      code: paintCode,
+      name,
+      type: type || "Acrylic",
+      hexColor: hexColor || "#38bdf8",
+      stockStatus: stockStatus || "In Stock"
+    });
+    res.status(201).json(paint);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to save paint." });
+  }
+});
+
+app.patch("/api/paints/:id", authenticateToken, async (req, res) => {
+  try {
+    const { stockStatus } = req.body;
+    const allowed = ["In Stock", "Low", "Out of Stock"];
+    if (!allowed.includes(stockStatus)) {
+      return res.status(400).json({ error: "Invalid stock status." });
+    }
+    const updated = await Paint.findByIdAndUpdate(req.params.id, { stockStatus }, { new: true });
+    if (!updated) return res.status(404).json({ error: "Paint not found." });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to update paint stock." });
+  }
+});
+
+app.delete("/api/paints/:id", authenticateToken, async (req, res) => {
+  try {
+    const deleted = await Paint.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: "Paint not found." });
+    res.json({ message: "Paint deleted." });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete paint." });
+  }
 });
 
 mongoose.connect(process.env.MONGO_URI)
@@ -175,6 +327,7 @@ async function seedInitialKits() {
   }
 }
 seedInitialKits().catch(err => console.error('Kit seed error:', err));
+        seedInitialPaints().catch(err => console.error('Paint seed error:', err));
 
 app.get('/api/kits', async (req, res) => {
   try {

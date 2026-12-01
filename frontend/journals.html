@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlamoLog - Build Journals</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">Plamo<span>Log</span></a>
+        <div class="nav-links">
+            <a href="index.html">Catalog</a>
+            <a href="journals.html" class="active">Build Journals</a>
+            <a href="paints.html">Paints</a>
+            <a href="login.html">Login</a>
+            <a href="register.html">Register</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="filter-bar">
+            <select id="journal-kit-filter" class="filter-select" style="flex: 1;">
+                <option value="">All Model Kits (Full Build Feed)</option>
+            </select>
+            <button type="button" id="toggle-journal-btn" class="btn-primary" style="display: none; width: auto; padding: 0.75rem 1.25rem;">+ Log Build Session</button>
+        </div>
+
+        <form id="add-journal-form" style="display: none; margin-bottom: 1.5rem; background: #1e293b; padding: 1.25rem; border-radius: 10px; border: 1px solid #334155;">
+            <h3 style="margin-bottom: 1rem;">New Build Journal Entry</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
+                <select id="entry-kit" required style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                    <option value="">Select Model Kit...</option>
+                </select>
+                <select id="entry-milestone" style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                    <option value="Unboxing & Prep">Unboxing & Prep</option>
+                    <option value="Snap-Fit Assembly" selected>Snap-Fit Assembly</option>
+                    <option value="Panel Lining">Panel Lining</option>
+                    <option value="Decals & Markings">Decals & Markings</option>
+                    <option value="Topcoat & Weathering">Topcoat & Weathering</option>
+                    <option value="Completed Showcase">Completed Showcase</option>
+                </select>
+                <input type="number" id="entry-hours" step="0.5" min="0" value="1.5" placeholder="Hours Spent" style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+            </div>
+            <textarea id="entry-notes" rows="3" placeholder="Document nub cleanup, panel line colors, water slides, or assembly tips..." required style="width: 100%; padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-family: inherit;"></textarea>
+            <div style="margin-top: 0.9rem; display: flex; gap: 0.75rem; align-items: center;">
+                <button type="submit" class="btn-primary" style="width: auto; padding: 0.6rem 1.25rem;">Post Entry</button>
+                <span id="journal-form-msg" style="font-size: 0.9rem; font-weight: 600;"></span>
+            </div>
+        </form>
+
+        <div id="journal-feed" style="display: flex; flex-direction: column; gap: 1rem;"></div>
+    </div>
+
+    <script src="journals.js"></script>
+</body>
+</html>

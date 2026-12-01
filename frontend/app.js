@@ -168,8 +168,8 @@ async function checkAuthSession() {
 
       navLinks.innerHTML = `
         <a href="index.html" class="active">Catalog</a>
-        <a href="#">Build Journals</a>
-        <a href="#">Paints</a>
+        <a href="journals.html">Build Journals</a>
+        <a href="paints.html">Paints</a>
         <span style="color: #38bdf8; font-weight: 600;">Builder: ${data.user.username}</span>
         <a href="#" id="logout-btn" style="color: #f97316;">Logout</a>
       `;
