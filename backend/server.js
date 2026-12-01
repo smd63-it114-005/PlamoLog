@@ -1,6 +1,7 @@
 //This is the JavaScript code for the server
 
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
@@ -15,6 +16,8 @@ const userSchema = new mongoose.Schema({
 	username: { type: String, required: true, unique: true, trim: true },
 	email: { type: String, required: true, unique: true, lowercase: true, trim: true },
 	passwordHash: { type: String, required: true },
+	mfaCodeHash: { type: String, default: null },
+	mfaExpires: { type: Date, default: null },
 	createdAt: { type: Date, default: Date.now }
 });
 const User = mongoose.model('User', userSchema);
@@ -77,16 +80,59 @@ app.post('/api/auth/login', async (req, res) => {
 		if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
 			return res.status(401).json({ error: 'Invalid email or password' });
 		}
+		const mfaCode = crypto.randomInt(100000, 999999).toString();
+		user.mfaCodeHash = await bcrypt.hash(mfaCode, 10);
+		user.mfaExpires = new Date(Date.now() + 5 * 60 * 1000);
+		await user.save();
+		console.log(`[MFA] Verification code issued for ${user.email}: ${mfaCode}`);
+		res.json({
+			mfaRequired: true,
+			message: 'Verification code generated',
+			email: user.email,
+			demoCode: mfaCode
+		});
+		} catch (err) {
+			res.status(500).json({ error: err.message });
+		}
+		});
+		
+app.post('/api/auth/verify-mfa', async (req, res) => {
+	try {
+		const { email, code } = req.body;
+		if (!email || !code) {
+			return res.status(400).json({ error: 'Email and verification code are required' });
+		}
+		if (typeof email !== 'string' || typeof code !== 'string') {
+			return res.status(400).json({ error: 'Invalid input format' });
+		}
+		const user = await User.findOne({ email: email.toLowerCase() });
+		if (!user || !user.mfaCodeHash || !user.mfaExpires) {
+			return res.status(401).json({ error: 'No active verification code found. Please log in again.' });
+		}
+		if (new Date() > user.mfaExpires) {
+			user.mfaCodeHash = null;
+			user.mfaExpires = null;
+			await user.save();
+			return res.status(401).json({ error: 'Verification code expired. Please log in again.' });
+		}
+		const isValidCode = await bcrypt.compare(code.trim(), user.mfaCodeHash);
+		if (!isValidCode) { 
+			return res.status(401).json({ error: 'Invalid verification code.' });
+		}
+		user.mfaCodeHash = null;
+		user.mfaExpires = null;
+		await user.save();
+
 		const token = jwt.sign(
-			{ id: user._id, username: user.username, email: user.email },
-			process.env.JWT_SECRET,
-			{ expiresIn: '2h' }
+		{ id: user._id, username: user.username, email: user.email },
+		process.env.JWT_SECRET,
+		{ expiresIn: '2h' },
 		);
 		res.json({
 			message: 'Login successful',
 			token,
 			user: { id: user._id, username: user.username, email: user.email }
-		});
+		}); 
 	} catch (err) {
 		res.status(500).json({ error: err.message });
 	}
