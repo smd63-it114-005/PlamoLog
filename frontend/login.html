@@ -27,25 +27,37 @@
                 <label>Password</label>
                 <input type="password" placeholder=".........." required>
             </div>
+	    <div class="form-group" id="mfa-group" style="display: none;">
+		<label>6-Digit Verification Code</label>
+		<input type="text" id="mfa-code" maxlength="6" placeholder="123456">
+	    </div>
             <button type="submit" class="btn-primary">Sign In</button>
         </form>
     </div>
 
     <script>
         const loginForm = document.querySelector('.auth-form');
+	const submitBtn = loginForm.querySelector('button[type="submit"]');
+	const mfaGroup = document.getElementById('mfa-group');
+	const mfaInput = document.getElementById('mfa-code');
+
         const msgBox = document.createElement('p');
         msgBox.style.marginTop = '1rem';
         msgBox.style.textAlign = 'center';
         msgBox.style.fontWeight = '600';
         loginForm.appendChild(msgBox);
-
+	
+	let mfaStep = false;
+	let verifiedEmail = '';
+	
         loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             msgBox.style.color = '#38bdf8';
-            msgBox.textContent = 'Signing in...';
+	    if (!mfaStep) {
+           	 msgBox.textContent = 'Signing in...';
+            	 const email = loginForm.querySelector('input[type="email"]').value.trim();
+            	 const password = loginForm.querySelector('input[type="password"]').value;
 
-            const email = loginForm.querySelector('input[type="email"]').value.trim();
-            const password = loginForm.querySelector('input[type="password"]').value;
 
             try {
                 const res = await fetch('/api/auth/login', {
@@ -55,19 +67,51 @@
                 });
                 const data = await res.json();
 
-                if (res.ok) {
-                    localStorage.setItem('plamolog_token', data.token);
-                    msgBox.style.color = '#10b981';
-                    msgBox.textContent = `Welcome back, ${data.user.username}! Redirecting to catalog...`;
-                    setTimeout(() => { window.location.href = 'index.html'; }, 1200);
+                if (res.ok && data.mfaRequired) {
+		    mfaStep = true;
+		    verifiedEmail = data.email;
+		    mfaGroup.style.display = 'block';
+		    mfaInput.required = true;
+		    mfaInput.focus();
+		    submitBtn.textContent = 'Verify Code!';
+		    msgBox.style.color = '#10b981';
+		    msgBox.textContent = `MFA code sent! (Demo/Log Code: ${data.demoCode})`;
+		} else {
+		    msgBox.style.color = '#f97316';
+		    msgBox.textContent = data.error || 'Invalid email or password.';
+		}
+		} catch (err) {
+			msgBox.style.color = '#ef4444';
+			msgBox.textContent = 'Could not reach backend API.';
+		}
+		
+		} else {
+		  msgBox.textContent = 'Verifying code...';
+		  const code = mfaInput.value.trim();
+		
+	          try {
+		    const res = await fetch('/api/auth/verify-mfa', {
+			method: 'POST',
+			headers: {'Content-Type': 'application/json' },
+			body: JSON.stringify({ email: verifiedEmail, code })
+		    });
+		    const data = await res.json();
+		    
+		    if (res.ok) {
+		       localStorage.setItem('plamolog_token', data.token);
+		       msgBox.style.color = '#10b981';
+		       msgBox.textContent = `Welcome back, ${data.user.username}! Redirecting to catalog...`;
+		       setTimeout(() => { window.location.href = 'index.html'; }, 1200);
                 } else {
                     msgBox.style.color = '#f97316';
-                    msgBox.textContent = data.error || 'Invalid email or password.';
+                    msgBox.textContent = data.error || 'Invalid or expired verification code.';
+		    
                 }
             } catch (err) {
                 msgBox.style.color = '#ef4444';
                 msgBox.textContent = 'Could not reach backend API.';
-            }
+	    }
+          }
         });
     </script>
 </body>
