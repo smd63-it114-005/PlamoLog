@@ -1,40 +1,60 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset ="UTF-8">
-	<meta name ="viewport" content="width=device-width, initial scale=1.0">
-	<title>Plamo Log - Model Kit Management</title>
-	<link rel="stylesheet" href="styles.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plamo Log - Model Kit Management</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-	<nav class ="navbar">
-	<a href="index.html" class="logo">Plamo<span>Log</span></a>
-	<div class ="nav-links">
-		<a href="index.html" class="active">Catalog</a>
-		<a href="#">Build Journals</a>
-		<a href="#">Paints</a>
-		<a href="login.html">Login</a>
-		<a href="register.html">Register</a>
-	</div>
-</nav>
-	<div class="container">
-	<div class="filter-bar">
-	<input type="text" id="search-input" class="search-input" placeholder="Search kit name, scale, grade...">
-	<select id="manufacturer-filter" class="filter-select">
-	<option value="">All Manufacturers</option>
-	<option value="Bandai">Bandai Namco</option>
-	<option value="Good Smile">Good Smile Company (MODEROID)</option>
-	<option value="Kotobukiya">Kotobukiya</option>
-</select>
-</div>
+    <nav class="navbar">
+        <a href="index.html" class="logo">Plamo<span>Log</span></a>
+        <div class="nav-links">
+            <a href="index.html" class="active">Catalog</a>
+            <a href="#">Build Journals</a>
+            <a href="#">Paints</a>
+            <a href="login.html">Login</a>
+            <a href="register.html">Register</a>
+        </div>
+    </nav>
 
-<main id="kit-grid" class="kit-grid">
-	</main>
-</div>
+    <div class="container">
+        <div class="filter-bar">
+            <input type="text" id="search-input" class="search-input" placeholder="Search kit name, scale, grade...">
+            <select id="manufacturer-filter" class="filter-select">
+                <option value="">All Manufacturers</option>
+                <option value="Bandai">Bandai Namco</option>
+                <option value="Good Smile">Good Smile Company (MODEROID)</option>
+                <option value="Kotobukiya">Kotobukiya</option>
+            </select>
+            <button type="button" id="toggle-add-btn" class="btn-primary" style="display: none; width: auto; padding: 0.75rem 1.25rem;">+ Add Model Kit</button>
+        </div>
 
-<script src="app.js"></script>
+        <form id="add-kit-form" class="auth-form" style="display: none; max-width: 100%; margin-bottom: 1.5rem; background: #1e293b; padding: 1.25rem; border-radius: 10px; border: 1px solid #334155;">
+            <h3 style="margin-bottom: 1rem;">Add New Model Kit</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                <input type="text" id="kit-title" placeholder="Kit Title (e.g., MG 1/100 Barbatos)" required style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                <select id="kit-manufacturer" required style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                    <option value="Bandai">Bandai</option>
+                    <option value="Good Smile">Good Smile</option>
+                    <option value="Kotobukiya">Kotobukiya</option>
+                </select>
+                <input type="text" id="kit-grade" placeholder="Grade / Scale (e.g., Master Grade)" required style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                <select id="kit-status" style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                    <option value="Backlog">Backlog</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                </select>
+            </div>
+            <div style="margin-top: 0.9rem; display: flex; gap: 0.75rem; align-items: center;">
+                <button type="submit" class="btn-primary" style="width: auto; padding: 0.6rem 1.25rem;">Save Kit</button>
+                <span id="kit-form-msg" style="font-size: 0.9rem; font-weight: 600;"></span>
+            </div>
+        </form>
 
+        <main id="kit-grid" class="kit-grid"></main>
+    </div>
+
+    <script src="app.js"></script>
 </body>
 </html>
-
-

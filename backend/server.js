@@ -147,6 +147,91 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
 mongoose.connect(process.env.MONGO_URI)
 	.then(() => {
 		console.log('Connected to MongoDB on VM3 (192.168.100.30)');
+// --- Model Kit Catalog Schema & Endpoints ---
+const kitSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true },
+  manufacturer: { type: String, required: true, trim: true },
+  grade: { type: String, required: true, trim: true },
+  status: {
+    type: String,
+    enum: ['Backlog', 'In Progress', 'Completed'],
+    default: 'Backlog'
+  },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, { timestamps: true });
+
+const Kit = mongoose.model('Kit', kitSchema);
+
+async function seedInitialKits() {
+  const count = await Kit.countDocuments();
+  if (count === 0) {
+    await Kit.insertMany([
+      { title: 'RG 1/144 RX-78-2 Gundam Ver. 2.0', manufacturer: 'Bandai', grade: 'Real Grade', status: 'Completed' },
+      { title: 'MODEROID Strelitzia', manufacturer: 'Good Smile', grade: 'Non-Scale', status: 'In Progress' },
+      { title: 'Megami Device ASRA Ninja', manufacturer: 'Kotobukiya', grade: '1/1 Scale', status: 'Backlog' },
+      { title: 'HGUC 1/144 Nightingale', manufacturer: 'Bandai', grade: 'High Grade', status: 'Backlog' }
+    ]);
+    console.log('Seeded initial 4 PlamoLog kits into MongoDB.');
+  }
+}
+seedInitialKits().catch(err => console.error('Kit seed error:', err));
+
+app.get('/api/kits', async (req, res) => {
+  try {
+    const kits = await Kit.find().sort({ createdAt: -1 });
+    res.json(kits);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load model kits.' });
+  }
+});
+
+app.post('/api/kits', authenticateToken, async (req, res) => {
+  try {
+    const { title, manufacturer, grade, status } = req.body;
+    if (!title || !manufacturer || !grade) {
+      return res.status(400).json({ error: 'Title, manufacturer, and grade are required.' });
+    }
+    const kit = await Kit.create({
+      title,
+      manufacturer,
+      grade,
+      status: status || 'Backlog',
+      createdBy: req.user.userId
+    });
+    res.status(201).json(kit);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create model kit.' });
+  }
+});
+
+app.patch('/api/kits/:id', authenticateToken, async (req, res) => {
+  try {
+    const { status } = req.body;
+    const allowed = ['Backlog', 'In Progress', 'Completed'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: 'Invalid build status.' });
+    }
+    const updated = await Kit.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ error: 'Kit not found.' });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update kit status.' });
+  }
+});
+
+app.delete('/api/kits/:id', authenticateToken, async (req, res) => {
+  try {
+    const deleted = await Kit.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Kit not found.' });
+    res.json({ message: 'Kit deleted.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete kit.' });
+  }
+});
 	app.listen(process.env.PORT, '0.0.0.0', () => {
 		console.log('PlamoLog API running on http://192.168.100.20:${process.env.PORT}');
 	});
