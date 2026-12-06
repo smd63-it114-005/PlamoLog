@@ -1,6 +1,28 @@
 let allKits = [];
 let isAuthenticated = false;
 
+function compressImageToDataURL(file, maxWidth = 600, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = event.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const kitGrid = document.getElementById("kit-grid");
   const searchInput = document.getElementById("search-input");
@@ -20,11 +42,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     addKitForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const token = localStorage.getItem("plamolog_token");
+      const fileInput = document.getElementById("kit-image-file");
+      let imageUrl = "";
+
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        kitFormMsg.style.color = "#38bdf8";
+        kitFormMsg.textContent = "Processing box art...";
+        imageUrl = await compressImageToDataURL(fileInput.files[0]);
+      }
+
       const payload = {
         title: document.getElementById("kit-title").value.trim(),
         manufacturer: document.getElementById("kit-manufacturer").value,
         grade: document.getElementById("kit-grade").value.trim(),
-        status: document.getElementById("kit-status").value
+        status: document.getElementById("kit-status").value,
+        imageUrl
       };
 
       try {
@@ -39,7 +71,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const data = await res.json();
         if (res.ok) {
           kitFormMsg.style.color = "#10b981";
-          kitFormMsg.textContent = "Kit added to MongoDB catalog!";
+          kitFormMsg.textContent = "Kit & box art saved to MongoDB!";
           addKitForm.reset();
           await loadKits();
         } else {
@@ -95,19 +127,27 @@ document.addEventListener("DOMContentLoaded", async () => {
       const card = document.createElement("div");
       card.className = "kit-card";
 
+      const imageHtml = kit.imageUrl
+        ? `<div class="kit-image-placeholder" style="padding: 0; overflow: hidden; background: #0f172a;"><img src="${kit.imageUrl}" alt="${kit.title}" style="width: 100%; height: 100%; object-fit: cover; display: block;"></div>`
+        : `<div class="kit-image-placeholder">[ Kit Image ]</div>`;
+
       const controlsHtml = isAuthenticated ? `
-        <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem; align-items: center;">
+        <div style="margin-top: 0.75rem; display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
           <select class="status-select" data-id="${kit._id}" style="padding: 0.35rem; border-radius: 5px; background: #0f172a; color: #f8fafc; border: 1px solid #475569; font-size: 0.85rem;">
             <option value="Backlog" ${kit.status === "Backlog" ? "selected" : ""}>Backlog</option>
             <option value="In Progress" ${kit.status === "In Progress" ? "selected" : ""}>In Progress</option>
             <option value="Completed" ${kit.status === "Completed" ? "selected" : ""}>Completed</option>
           </select>
+          <label style="padding: 0.35rem 0.65rem; border-radius: 5px; background: #0284c7; color: #fff; cursor: pointer; font-size: 0.85rem;">
+            Upload Art
+            <input type="file" accept="image/*" class="card-art-input" data-id="${kit._id}" style="display: none;">
+          </label>
           <button type="button" class="delete-kit-btn" data-id="${kit._id}" style="padding: 0.35rem 0.65rem; border-radius: 5px; border: none; background: #ef4444; color: #fff; cursor: pointer; font-size: 0.85rem;">Delete</button>
         </div>
       ` : "";
 
       card.innerHTML = `
-        <div class="kit-image-placeholder">[ Kit Image ]</div>
+        ${imageHtml}
         <div class="kit-info">
           <span class="badge ${badgeClass}">${kit.manufacturer}</span>
           <h3 class="kit-title">${kit.title}</h3>
@@ -131,6 +171,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             "Authorization": `Bearer ${token}`
           },
           body: JSON.stringify({ status: e.target.value })
+        });
+        await loadKits();
+      });
+    });
+
+    document.querySelectorAll(".card-art-input").forEach(input => {
+      input.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const token = localStorage.getItem("plamolog_token");
+        const imageUrl = await compressImageToDataURL(file);
+        await fetch(`/api/kits/${e.target.dataset.id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify({ imageUrl })
         });
         await loadKits();
       });

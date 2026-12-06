@@ -139,7 +139,7 @@ app.post('/api/auth/verify-mfa', async (req, res) => {
 });
 
 app.get('/api/auth/me', authenticateToken, async (req, res) => {
-	const user = await User.findById(req.user.id).select('-passwordHash');
+	const user = await User.findOne({ $or: [{ userID: req.user.id }, { _id: mongoose.isValidObjectId(req.user.id) ? req.user.id : null }] }).select('-passwordHash');
 	if (!user) return res.status(404).json({ error: 'User not found' });
 	res.json({ user });
 });
@@ -304,6 +304,7 @@ const kitSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true },
   manufacturer: { type: String, required: true, trim: true },
   grade: { type: String, required: true, trim: true },
+  imageUrl: { type: String, default: "" },
   status: {
     type: String,
     enum: ['Backlog', 'In Progress', 'Completed'],
@@ -340,7 +341,7 @@ app.get('/api/kits', async (req, res) => {
 
 app.post('/api/kits', authenticateToken, async (req, res) => {
   try {
-    const { title, manufacturer, grade, status } = req.body;
+    const { title, manufacturer, grade, status, imageUrl } = req.body;
     if (!title || !manufacturer || !grade) {
       return res.status(400).json({ error: 'Title, manufacturer, and grade are required.' });
     }
