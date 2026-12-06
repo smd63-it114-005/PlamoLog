@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlamoLog - Builder Profile & Custom Recipes</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">Plamo<span>Log</span></a>
+        <div class="nav-links">
+            <a href="index.html">Catalog</a>
+            <a href="journals.html">Build Journals</a>
+            <a href="paints.html">Paints</a>
+            <a href="profile.html" class="active">My Profile</a>
+            <a href="login.html">Login</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="profile-header" style="background: #1e293b; padding: 1.5rem; border-radius: 10px; border: 1px solid #334155; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h2 id="profile-username" style="color: #38bdf8;">Builder Profile</h2>
+                <p id="profile-stats" style="color: #94a3b8; margin-top: 0.3rem;">Loading saved custom recipes and builds...</p>
+            </div>
+            <button type="button" id="toggle-recipe-btn" class="btn-primary" style="width: auto; padding: 0.7rem 1.25rem;">+ New Custom Paint Recipe</button>
+        </div>
+
+        <form id="add-recipe-form" style="display: none; margin-bottom: 1.5rem; background: #1e293b; padding: 1.25rem; border-radius: 10px; border: 1px solid #334155;">
+            <h3 style="margin-bottom: 1rem;">Save Custom Color / Paint Mix Recipe</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem;">
+                <input type="text" id="recipe-title" placeholder="Recipe Name (e.g., Metallic Inner Frame)" required style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                <input type="text" id="recipe-kit" placeholder="Target Kit (e.g., RG RX-78-2 2.0)" style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                <input type="text" id="recipe-ratio" placeholder="Thinner Ratio (e.g., 1:1.5 Levelling)" value="1:1.5" style="padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; background: #0f172a; padding: 0.4rem 0.65rem; border-radius: 6px; border: 1px solid #475569;">
+                    <label for="recipe-color" style="font-size: 0.85rem; color: #94a3b8;">Result Swatch:</label>
+                    <input type="color" id="recipe-color" value="#38bdf8" style="border: none; background: none; width: 100%; height: 28px; cursor: pointer;">
+                </div>
+            </div>
+            <input type="text" id="recipe-ingredients" placeholder="Paint Mix Formula (e.g., 70% Mr. Color C-028 Steel + 30% C-002 Black)" required style="width: 100%; padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; margin-bottom: 0.75rem;">
+            <textarea id="recipe-notes" rows="2" placeholder="Airbrush PSI, primer base coat, or topcoat notes..." style="width: 100%; padding: 0.65rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-family: inherit;"></textarea>
+            <div style="margin-top: 0.9rem; display: flex; gap: 0.75rem; align-items: center;">
+                <button type="submit" class="btn-primary" style="width: auto; padding: 0.6rem 1.25rem;">Save Recipe to Profile</button>
+                <span id="recipe-msg" style="font-size: 0.9rem; font-weight: 600;"></span>
+            </div>
+        </form>
+
+        <h3 style="margin-bottom: 0.85rem;">My Custom Paint Recipes</h3>
+        <div id="recipes-grid" class="kit-grid" style="margin-bottom: 2rem;"></div>
+
+        <h3 style="margin-bottom: 0.85rem;">My Saved Builds & Journal Logs</h3>
+        <div id="profile-builds-list" style="display: flex; flex-direction: column; gap: 0.85rem;"></div>
+    </div>
+
+    <script src="profile.js"></script>
+</body>
+</html>

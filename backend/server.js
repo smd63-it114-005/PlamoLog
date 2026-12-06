@@ -296,6 +296,120 @@ app.delete("/api/paints/:id", authenticateToken, async (req, res) => {
   }
 });
 
+
+// --- Model Reviews & Comments Schema & Endpoints ---
+const reviewSchema = new mongoose.Schema({
+  kit: { type: mongoose.Schema.Types.ObjectId, ref: "Kit", required: true },
+  author: { type: String, required: true },
+  authorUsername: { type: String, required: true },
+  rating: { type: Number, required: true, min: 1, max: 5 },
+  comment: { type: String, required: true, trim: true }
+}, { timestamps: true });
+
+const Review = mongoose.model("Review", reviewSchema);
+
+app.get("/api/kits/:id/reviews", async (req, res) => {
+  try {
+    const reviews = await Review.find({ kit: req.params.id }).sort({ createdAt: -1 });
+    res.json(reviews);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load reviews." });
+  }
+});
+
+app.post("/api/kits/:id/reviews", authenticateToken, async (req, res) => {
+  try {
+    const { rating, comment } = req.body;
+    if (!rating || !comment) {
+      return res.status(400).json({ error: "Rating (1-5) and comment are required." });
+    }
+    const review = await Review.create({
+      kit: req.params.id,
+      author: String(req.user.userId || req.user.id || req.user._id),
+      authorUsername: req.user.username || "Builder",
+      rating: Number(rating),
+      comment
+    });
+    res.status(201).json(review);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to save review." });
+  }
+});
+
+app.delete("/api/reviews/:id", authenticateToken, async (req, res) => {
+  try {
+    await Review.findByIdAndDelete(req.params.id);
+    res.json({ message: "Review deleted." });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete review." });
+  }
+});
+
+// --- User Profile: Custom Paint Recipes & Saved Builds ---
+const recipeSchema = new mongoose.Schema({
+  ownerId: { type: String, required: true },
+  ownerUsername: { type: String, required: true },
+  title: { type: String, required: true, trim: true },
+  targetKit: { type: String, default: "General / Custom" },
+  ingredients: { type: String, required: true, trim: true },
+  thinnerRatio: { type: String, default: "1:1.5" },
+  swatchHex: { type: String, default: "#38bdf8" },
+  notes: { type: String, default: "" }
+}, { timestamps: true });
+
+const Recipe = mongoose.model("Recipe", recipeSchema);
+
+app.get("/api/profile", authenticateToken, async (req, res) => {
+  try {
+    const uid = String(req.user.userId || req.user.id || req.user._id);
+    const username = req.user.username;
+    const [recipes, builds, reviews] = await Promise.all([
+      Recipe.find({ $or: [{ ownerId: uid }, { ownerUsername: username }] }).sort({ createdAt: -1 }),
+      JournalEntry.find({ authorUsername: username }).populate("kit", "title manufacturer grade status").sort({ createdAt: -1 }),
+      Review.find({ authorUsername: username }).populate("kit", "title manufacturer").sort({ createdAt: -1 })
+    ]);
+    res.json({
+      user: { id: uid, username, email: req.user.email || "" },
+      recipes,
+      builds,
+      reviews
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load user profile." });
+  }
+});
+
+app.post("/api/recipes", authenticateToken, async (req, res) => {
+  try {
+    const { title, targetKit, ingredients, thinnerRatio, swatchHex, notes } = req.body;
+    if (!title || !ingredients) {
+      return res.status(400).json({ error: "Recipe title and paint mix ingredients are required." });
+    }
+    const recipe = await Recipe.create({
+      ownerId: String(req.user.userId || req.user.id || req.user._id),
+      ownerUsername: req.user.username || "Builder",
+      title,
+      targetKit: targetKit || "General / Custom",
+      ingredients,
+      thinnerRatio: thinnerRatio || "1:1.5",
+      swatchHex: swatchHex || "#38bdf8",
+      notes: notes || ""
+    });
+    res.status(201).json(recipe);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to save custom recipe." });
+  }
+});
+
+app.delete("/api/recipes/:id", authenticateToken, async (req, res) => {
+  try {
+    await Recipe.findByIdAndDelete(req.params.id);
+    res.json({ message: "Recipe deleted." });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete recipe." });
+  }
+});
+
 mongoose.connect(process.env.MONGO_URI)
 	.then(() => {
 		console.log('Connected to MongoDB on VM3 (192.168.100.30)');
@@ -330,12 +444,26 @@ async function seedInitialKits() {
 seedInitialKits().catch(err => console.error('Kit seed error:', err));
         seedInitialPaints().catch(err => console.error('Paint seed error:', err));
 
-app.get('/api/kits', async (req, res) => {
+app.get("/api/kits", async (req, res) => {
   try {
-    const kits = await Kit.find().sort({ createdAt: -1 });
+    const { search, manufacturer, sort } = req.query;
+    const query = {};
+    if (manufacturer) {
+      query.manufacturer = manufacturer;
+    }
+    if (search) {
+      const regex = new RegExp(search.trim(), "i");
+      query.$or = [{ title: regex }, { grade: regex }, { manufacturer: regex }];
+    }
+    let sortOption = { createdAt: -1 };
+    if (sort === "oldest") sortOption = { createdAt: 1 };
+    else if (sort === "title_asc") sortOption = { title: 1 };
+    else if (sort === "title_desc") sortOption = { title: -1 };
+
+    const kits = await Kit.find(query).sort(sortOption);
     res.json(kits);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to load model kits.' });
+    res.status(500).json({ error: "Failed to load model kits." });
   }
 });
 

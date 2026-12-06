@@ -148,6 +148,7 @@ async function checkJournalAuth() {
         <a href="index.html">Catalog</a>
         <a href="journals.html" class="active">Build Journals</a>
         <a href="paints.html">Paints</a>
+            <a href="profile.html">My Profile</a>
         <span style="color: #38bdf8; font-weight: 600;">Builder: ${data.user.username}</span>
         <a href="#" id="logout-btn" style="color: #f97316;">Logout</a>
       `;
